@@ -26,6 +26,7 @@ FROM (VALUES
   (900103, 'DEMO_SALE', 'Salé Al Jadida Hospital', 'Sale', 'Demo address · Salé Al Jadida', 'RABAT_SALE_KENITRA', 34.0330, -6.7600),
   (900201, 'DEMO_SAIS', 'Fès Saïs Regional Hospital', 'Fes', 'Demo address · Saïs', 'FES_MEKNES', 34.0230, -5.0050),
   (900202, 'DEMO_MEKNES', 'Meknès Provincial Hospital', 'Meknes', 'Demo address · Hamria', 'FES_MEKNES', 33.8950, -5.5550),
+  (900203, 'DEMO_IFRANE', 'Ifrane Provincial Hospital', 'Ifrane', 'Demo address · Ifrane', 'FES_MEKNES', 33.5300, -5.1100),
   (900301, 'DEMO_MAARIF', 'Maarif Regional Hospital', 'Casablanca', 'Demo address · Maarif', 'CASABLANCA_SETTAT', 33.5800, -7.6350),
   (900302, 'DEMO_AIN_SEBAA', 'Ain Sebaa Hospital', 'Casablanca', 'Demo address · Ain Sebaa', 'CASABLANCA_SETTAT', 33.6050, -7.5300)
 ) AS v(id, code, name, city, address, region_code, latitude, longitude)
@@ -39,7 +40,8 @@ INSERT INTO departments(id, code, name, hospital_id) VALUES
   (900404, 'RADIOLOGY', 'Radiology', 900201),
   (900405, 'RADIOLOGY', 'Radiology', 900202),
   (900406, 'RADIOLOGY', 'Radiology', 900301),
-  (900407, 'RADIOLOGY', 'Radiology', 900302)
+  (900407, 'RADIOLOGY', 'Radiology', 900302),
+  (900408, 'RADIOLOGY', 'Radiology', 900203)
 ON CONFLICT DO NOTHING;
 
 -- Staff profiles. keycloak_subject = the fixed user IDs in keycloak-users.json.
@@ -75,6 +77,10 @@ FROM (VALUES
   (900533, 'DEMO-FS-XR-1', 'Fujifilm FDR', 'AVAILABLE', now() - interval '8 days', 900404, 'XRAY'),
   (900541, 'DEMO-MK-US-1', 'Samsung RS85', 'AVAILABLE', now() - interval '5 days', 900405, 'US'),
   (900542, 'DEMO-MK-XR-1', 'Carestream DRX', 'AVAILABLE', now() - interval '15 days', 900405, 'XRAY'),
+  -- Ifrane: lets a user near Ifrane test "Near me" with a hospital close by.
+  (900571, 'DEMO-IF-MRI-1', 'Siemens Magnetom 1.5T', 'AVAILABLE', now() - interval '2 days', 900408, 'MRI'),
+  (900572, 'DEMO-IF-CT-1', 'GE Revolution', 'AVAILABLE', now() - interval '5 days', 900408, 'CT'),
+  (900573, 'DEMO-IF-XR-1', 'Fujifilm FDR', 'AVAILABLE', now() - interval '9 days', 900408, 'XRAY'),
   -- Casablanca
   (900551, 'DEMO-MA-MRI-1', 'GE Signa 1.5T', 'AVAILABLE', now() - interval '6 days', 900406, 'MRI'),
   (900552, 'DEMO-MA-CT-1', 'Philips Incisive CT', 'AVAILABLE', now() - interval '2 days', 900406, 'CT'),

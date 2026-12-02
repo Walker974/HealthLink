@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { Activity, ArrowRight, ArrowUpRight, Check, CircleCheck, Clock3, Grid2X2, HeartHandshake, Info, List, Map, MapPin, Maximize2, Navigation, ScanLine, Search, ShieldCheck, SlidersHorizontal, Waves, WifiOff } from 'lucide-react'
+import { Activity, ArrowRight, ArrowUpRight, Check, CircleCheck, Clock3, Grid2X2, HeartHandshake, Info, List, LocateFixed, Map, MapPin, Maximize2, Navigation, ScanLine, Search, ShieldCheck, SlidersHorizontal, Waves, WifiOff } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -13,6 +13,7 @@ import { imagingTypes, type HospitalListing, type ImagingCode } from '../types'
 import { useAvailability } from '../api'
 import { HospitalCard } from '../components/hospital-card'
 import { HospitalDetailSheet } from '../components/hospital-detail-sheet'
+import { useGeolocation } from '../use-geolocation'
 
 const HospitalMap = lazy(() => import('../components/hospital-map'))
 const typeIcons = { MRI: ScanLine, CT: Activity, XRAY: Navigation, US: Waves }
@@ -29,11 +30,15 @@ export default function SearchPage() {
   const [sort, setSort] = useState('availability')
   const [view, setView] = useState<'split' | 'list' | 'map'>('split')
   const [selected, setSelected] = useState<HospitalListing | null>(null)
-  const query = useAvailability(city, type, preview.enabled)
+  // "Near me": the user's position, only after they click the button (never in preview mode).
+  const location = useGeolocation()
+  const origin = preview.enabled ? undefined : location.position
+  const query = useAvailability(city, type, preview.enabled, origin)
   useEffect(() => { setCityDraft(city); setSelected(null) }, [city, type])
   const hospitals = useMemo(() => {
     const result = [...(query.data?.hospitals || [])].filter(h => !availableOnly || h.status === 'AVAILABLE')
-    return result.sort((a, b) => sort === 'recent' ? b.updatedAt.localeCompare(a.updatedAt)
+    return result.sort((a, b) => sort === 'availability' && a.distanceKm != null && b.distanceKm != null ? a.distanceKm - b.distanceKm
+      : sort === 'recent' ? b.updatedAt.localeCompare(a.updatedAt)
       : sort === 'name' ? a.name.localeCompare(b.name)
         : statusOrder[a.status] - statusOrder[b.status] || a.name.localeCompare(b.name))
   }, [query.data, availableOnly, sort])
@@ -44,7 +49,8 @@ export default function SearchPage() {
     next.set('city', nextCity); next.set('type', nextType)
     setParams(next)
   }
-  function submit(event: FormEvent) { event.preventDefault(); if (cityDraft.trim()) updateSearch(cityDraft.trim()) }
+  // Searching a city switches back from "Near me" to that city.
+  function submit(event: FormEvent) { event.preventDefault(); if (cityDraft.trim()) { location.clear(); updateSearch(cityDraft.trim()) } }
 
   return <>
     <section className="search-hero site-width">
@@ -70,7 +76,7 @@ export default function SearchPage() {
           </button>
         })}</div>
       </div>
-      <div className="search-results-heading"><div><div className="section-kicker">YOUR NEXT STEP</div><h2>{imagingTypes.find(item => item.code === type)?.label} services in {city}</h2>
+      <div className="search-results-heading"><div><div className="section-kicker">YOUR NEXT STEP</div><h2>{imagingTypes.find(item => item.code === type)?.label} services {origin ? 'near you' : `in ${city}`}</h2>
         <p>{query.isPending ? 'Finding available services…' : query.isError ? 'Search results are currently unavailable.' : <><strong>{availableCount} {availableCount === 1 ? 'hospital' : 'hospitals'} with available equipment</strong><span className="dot-separator">·</span>{query.data?.hospitals.length || 0} results{preview.enabled ? ' in this preview' : ''}</>}</p></div>
         <div className="result-view-switch" aria-label="Results layout">
           <Button variant={view === 'split' ? 'secondary' : 'ghost'} size="icon" className="split-view-button" aria-label="Show list and map" aria-pressed={view === 'split'} onClick={() => setView('split')}><Grid2X2 size={17} /></Button>
@@ -80,6 +86,11 @@ export default function SearchPage() {
       </div>
       {saved && <div className="offline-notice" role="status"><WifiOff size={19} /><div><strong>Showing your saved search</strong><p>Saved {formatTime(query.data!.fetchedAt)}. Equipment availability may have changed.</p></div><Button variant="outline" onClick={() => void query.refetch()}>Retry</Button></div>}
       <div className="result-controls"><Button variant={availableOnly ? 'secondary' : 'outline'} size="sm" aria-pressed={availableOnly} onClick={() => setAvailableOnly(!availableOnly)}><CircleCheck size={14} />Available now</Button>
+        {!preview.enabled && <Button variant={origin ? 'secondary' : 'outline'} size="sm" aria-pressed={!!origin}
+          disabled={location.status === 'locating'} onClick={() => origin ? location.clear() : location.locate()}>
+          <LocateFixed size={14} />{location.status === 'locating' ? 'Locating…' : origin ? 'Near me ✓' : 'Near me'}</Button>}
+        {location.status === 'denied' && <span className="search-timestamp">Location blocked · showing {city}</span>}
+        {location.status === 'unavailable' && <span className="search-timestamp">Location unavailable · showing {city}</span>}
         <div className="sort-control"><SlidersHorizontal size={14} /><label htmlFor="result-sort" className="sr-only">Sort hospitals</label><select id="result-sort" value={sort} onChange={e => setSort(e.target.value)}>
           <option value="availability">Availability first</option><option value="name">Hospital name</option><option value="recent">Recently updated</option>
         </select></div>
@@ -97,11 +108,11 @@ export default function SearchPage() {
                 </EmptyState>}
         </div>
         <div className="map-panel" aria-label="Hospital map">
-          {preview.enabled && hospitals.some(h => h.position) ? <Suspense fallback={<Skeleton className="h-full w-full" />}><HospitalMap hospitals={hospitals} selectedId={selected?.id} onSelect={setSelected} /></Suspense>
+          {hospitals.some(h => h.position) ? <Suspense fallback={<Skeleton className="h-full w-full" />}><HospitalMap hospitals={hospitals} selectedId={selected?.id} onSelect={setSelected} userPosition={origin} /></Suspense>
             : <div className="map-placeholder"><div className="map-placeholder-river" /><div className="map-placeholder-block one" /><div className="map-placeholder-block two" />
               <div className="map-placeholder-message"><span><MapPin size={29} /></span><h3>A clearer picture of nearby care</h3><p>{query.data?.hospitals.length ? 'Hospital names and addresses are ready in the list. Map pins will appear when verified coordinates are available.' : 'Choose a city and imaging type to explore available public hospital services.'}</p></div>
             </div>}
-          <div className="map-top-label"><span><MapPin size={14} />{city}{preview.enabled ? ' · illustrative locations' : ''}</span><Button variant="outline" size="icon" aria-label={view === 'map' ? 'Restore list and map' : 'Expand map'} onClick={() => setView(view === 'map' ? 'split' : 'map')}><Maximize2 size={15} /></Button></div>
+          <div className="map-top-label"><span><MapPin size={14} />{origin ? 'Your location' : city}{preview.enabled ? ' · illustrative locations' : ''}</span><Button variant="outline" size="icon" aria-label={view === 'map' ? 'Restore list and map' : 'Expand map'} onClick={() => setView(view === 'map' ? 'split' : 'map')}><Maximize2 size={15} /></Button></div>
           <div className="map-legend"><span><i className="legend-good" />Available</span><span><i className="legend-pending" />In repair</span><span><i className="legend-bad" />Out of service</span></div>
         </div>
       </div>
