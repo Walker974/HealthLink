@@ -11,6 +11,8 @@ export interface HospitalListing {
   id: number; name: string; city: string; address: string; area?: string;
   status: EquipmentStatus; equipmentCount: number; updatedAt: string;
   position?: [number, number];
+  /** Distance from the user, in km. Only set when searching near the user's position. */
+  distanceKm?: number;
 }
 export interface AvailabilityResult {
   hospitals: HospitalListing[]; fetchedAt: string; source: 'api' | 'offline' | 'preview';

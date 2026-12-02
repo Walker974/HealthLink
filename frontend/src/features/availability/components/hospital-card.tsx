@@ -11,7 +11,8 @@ export function HospitalCard({ hospital, selected, onSelect }: {
     <div className="result-topline"><span className="hospital-symbol"><Building2 size={21} strokeWidth={1.7} /></span>
       <StatusBadge status={hospital.status} /></div>
     <h3>{hospital.name}</h3>
-    <p className="result-area"><MapPin size={13} />{hospital.area || hospital.city}<span>·</span>Public hospital</p>
+    <p className="result-area"><MapPin size={13} />{hospital.area || hospital.city}<span>·</span>
+      {hospital.distanceKm != null ? `${hospital.distanceKm.toFixed(1)} km away` : 'Public hospital'}</p>
     <div className="result-bottom"><span><Clock3 size={13} />Updated {formatTime(hospital.updatedAt)}</span><ArrowUpRight size={17} /></div>
   </button>
 }
