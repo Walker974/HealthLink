@@ -15,10 +15,25 @@ const listingSchema = z.object({
   position: z.tuple([z.number(), z.number()]).optional(),
 })
 
-/** One item of GET /api/availability/nearby (backend: AvailabilityDtos.NearbyHospitalResponse). */
-interface NearbyHospital {
-  hospitalId: number; hospitalName: string; city: string; address: string;
-  latitude: number; longitude: number; distanceKm: number; availableCount: number; lastStatusChange: string;
+/**
+ * One item of GET /api/map/hospitals. Served by the Public map microservice (MapDtos.HospitalResult),
+ * which answers from its own copies of the Hospital service's data (materialized views, CQRS read side).
+ */
+interface MapHospital {
+  hospitalId: number; name: string; city: string; address: string;
+  latitude: number | null; longitude: number | null; distanceKm: number | null;
+  availableMachines: Record<string, number>; lastStatusChange: string | null;
+}
+
+/** Turns a map-service result into the listing the pages already display. */
+function toListing(item: MapHospital, type: ImagingCode): HospitalListing {
+  return {
+    id: item.hospitalId, name: item.name, city: item.city, address: item.address, status: 'AVAILABLE',
+    equipmentCount: item.availableMachines[type] ?? 0,
+    updatedAt: item.lastStatusChange ?? new Date(0).toISOString(),
+    position: item.latitude != null && item.longitude != null ? [item.latitude, item.longitude] : undefined,
+    distanceKm: item.distanceKm ?? undefined,
+  }
 }
 
 /**
@@ -28,34 +43,18 @@ interface NearbyHospital {
  * so the user's area is never written to the browser's storage.
  */
 export async function searchNearby(origin: Position, type: ImagingCode): Promise<AvailabilityResult> {
-  const params = new URLSearchParams({
-    type, lat: origin[0].toFixed(2), lng: origin[1].toFixed(2),
-    radiusKm: '500', // the backend's maximum, so far-away users still see the nearest hospitals
-    limit: '20',
-  })
-  const data = await api<NearbyHospital[]>(`/availability/nearby?${params}`)
-  const hospitals: HospitalListing[] = data.map(item => ({
-    id: item.hospitalId, name: item.hospitalName, city: item.city, address: item.address,
-    status: 'AVAILABLE', equipmentCount: item.availableCount, updatedAt: item.lastStatusChange,
-    position: [item.latitude, item.longitude], distanceKm: item.distanceKm,
-  }))
+  const params = new URLSearchParams({ imagingType: type, lat: origin[0].toFixed(2), lng: origin[1].toFixed(2) })
+  const data = await api<MapHospital[]>(`/map/hospitals?${params}`)
+  const hospitals = data.slice(0, 20).map(item => toListing(item, type))
   return { hospitals, fetchedAt: new Date().toISOString(), source: 'api' }
 }
 
-/** The part of GET /api/organization/hospitals/{id} we need. null = location not recorded yet. */
-interface HospitalLocation { latitude: number | null; longitude: number | null }
+/** One hospital as the map microservice knows it (GET /api/map/hospitals/{id}). */
+export interface PublicHospital { id: number; name: string; city: string; address: string }
 
-/**
- * Adds each hospital's map position, read from the public endpoint GET /api/organization/hospitals/{id}.
- * A hospital whose position can't be read stays in the list, just without a pin.
- */
-async function addPositions(hospitals: HospitalListing[]): Promise<HospitalListing[]> {
-  return Promise.all(hospitals.map(async hospital => {
-    const details = await api<HospitalLocation>(`/organization/hospitals/${hospital.id}`).catch(() => undefined)
-    return details && details.latitude != null && details.longitude != null
-      ? { ...hospital, position: [details.latitude, details.longitude] as Position }
-      : hospital
-  }))
+export async function getPublicHospital(id: number): Promise<PublicHospital> {
+  const item = await api<MapHospital>(`/map/hospitals/${id}`)
+  return { id: item.hospitalId, name: item.name, city: item.city, address: item.address }
 }
 const snapshotSchema = z.object({ hospitals: z.array(listingSchema), fetchedAt: z.string().datetime() })
 
@@ -82,8 +81,8 @@ export async function searchAvailability(city: string, type: ImagingCode, previe
   const key = `healthlink:public-search:v1:${JSON.stringify([city, type])}`
   try {
     if (!navigator.onLine) throw new Error('offline')
-    const data = await api<Equipment[]>(`/equipment/available?${new URLSearchParams({ type, city })}`)
-    const hospitals = await addPositions(groupAvailableEquipment(data))
+    const data = await api<MapHospital[]>(`/map/hospitals?${new URLSearchParams({ imagingType: type, city })}`)
+    const hospitals = data.map(item => toListing(item, type)).sort((a, b) => a.name.localeCompare(b.name))
     const result: AvailabilityResult = { hospitals, fetchedAt: new Date().toISOString(), source: 'api' }
     // A blocked/full browser store must never turn a successful API read into an error.
     await set(key, { hospitals: result.hospitals, fetchedAt: result.fetchedAt }).catch(() => undefined)

@@ -6,12 +6,11 @@ import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { StatusBadge } from '@/components/shared/status-badge'
 import { EmptyState, ErrorState, LoadingState } from '@/components/shared/page-state'
-import { organizationApi } from '@/features/organization/api'
 import { usePreview } from '@/lib/use-preview'
 import { formatTime } from '@/lib/utils'
 import { imagingTypes } from '../types'
 import { previewAvailability, sampleHospitals } from '../preview-data'
-import { searchAvailability } from '../api'
+import { getPublicHospital, searchAvailability } from '../api'
 
 export default function HospitalPage() {
   const { hospitalId } = useParams()
@@ -20,10 +19,10 @@ export default function HospitalPage() {
   const valid = Number.isSafeInteger(id) && id > 0
   const hospitalQuery = useQuery({ queryKey: ['hospital', preview.enabled, id], enabled: valid,
     queryFn: async () => {
-      if (!preview.enabled) return organizationApi.hospital(id)
+      if (!preview.enabled) return getPublicHospital(id)
       const sample = sampleHospitals.find(h => h.id === id)
       if (!sample) throw new Error('This sample hospital was not found.')
-      return { id, code: 'DEMO', name: sample.name, city: sample.city, address: sample.address, regionId: 1 }
+      return { id, name: sample.name, city: sample.city, address: sample.address }
     },
   })
   const hospital = hospitalQuery.data
