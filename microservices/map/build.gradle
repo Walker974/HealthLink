@@ -1,0 +1,61 @@
+// Public map service: a SINK. It keeps copies (materialized views) of hospitals and equipment
+// and answers citizens' searches from its own database (the read side, CQRS).
+// Same build setup as the hospital service (and the professor's examples).
+
+// 1) Build time: Byte Buddy runs the Microhooks Builder while compiling.
+//    So the Builder jar must be on the classpath of the BUILD itself (buildscript),
+//    not only on the classpath of the application.
+buildscript {
+    dependencies {
+        classpath files('../microhooks/builder/lib/build/libs/microhooks-builder.jar')
+    }
+}
+
+plugins {
+    id 'java'
+    id 'org.springframework.boot' version '3.5.16'                // Spring Boot 3: the version Microhooks was built for
+    id 'io.spring.dependency-management' version '1.1.7'          // picks compatible versions of the Spring libraries
+    id 'net.bytebuddy.byte-buddy-gradle-plugin' version '1.14.5'  // same Byte Buddy version as the professor
+}
+
+group = 'ma.aui.csc.microservices'
+version = '0.0.1-SNAPSHOT'
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(17)
+    }
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    // Spring: REST API, JPA (database), input validation, Swagger UI for testing
+    implementation 'org.springframework.boot:spring-boot-starter-web'
+    implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
+    implementation 'org.springframework.boot:spring-boot-starter-validation'
+    implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:2.8.17'
+    runtimeOnly 'org.postgresql:postgresql'
+
+    compileOnly 'org.projectlombok:lombok'
+    annotationProcessor 'org.projectlombok:lombok'
+
+    // 2) Microhooks itself: the jars we built from ../../microhooks (not downloadable from Maven Central)
+    implementation files('../microhooks/core/lib/build/libs/microhooks.jar')               // API + runtime engine
+    implementation files('../microhooks/containers/spring/lib/build/libs/microhooks-spring.jar') // plug for Spring
+    implementation files('../microhooks/brokers/kafka/lib/build/libs/microhooks-kafka.jar')      // plug for Kafka
+
+    // Libraries that Microhooks needs at runtime (the professor's examples add them the same way)
+    implementation 'org.apache.kafka:kafka-clients'
+    implementation 'commons-beanutils:commons-beanutils:1.9.4'
+    implementation 'org.aspectj:aspectjrt'
+}
+
+// 3) Tell Byte Buddy which class to call for every compiled class: the Microhooks Builder.
+byteBuddy {
+    transformation {
+        plugin = io.microhooks.builder.Builder.class
+    }
+}

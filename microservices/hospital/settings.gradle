@@ -1,0 +1,6 @@
+plugins {
+    // Downloads JDK 17 automatically if it is not installed on the machine
+    id 'org.gradle.toolchains.foojay-resolver-convention' version '1.0.0'
+}
+
+rootProject.name = 'hospital'

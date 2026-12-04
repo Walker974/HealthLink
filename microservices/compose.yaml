@@ -1,0 +1,92 @@
+# HealthLink microservices: the infrastructure that runs in Docker.
+# The three Spring Boot services run on the laptop with ./gradlew bootRun (see README.md),
+# because Microhooks reads its settings file and its lookup tables from the service's folder.
+#
+#   docker compose up -d        (from this "microservices" folder)
+
+services:
+
+  # ---- The broker: Kafka (single node, KRaft mode = no ZooKeeper) ----
+  kafka:
+    image: apache/kafka:3.9.1
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      # Two doors: "INTERNAL" for other containers (kafka:29092), "EXTERNAL" for the services on the laptop (localhost:9092)
+      KAFKA_LISTENERS: INTERNAL://0.0.0.0:29092,EXTERNAL://0.0.0.0:9092,CONTROLLER://0.0.0.0:9093
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:29092,EXTERNAL://localhost:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+    ports:
+      - "127.0.0.1:9092:9092"
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:29092 > /dev/null 2>&1"]
+      interval: 5s
+      timeout: 10s
+      retries: 20
+
+  # Creates the three streams (Kafka "topics") once Kafka is up.
+  # Real names = "<service name>-<stream name>" (Microhooks adds the prefix).
+  kafka-init:
+    image: apache/kafka:3.9.1
+    depends_on:
+      kafka:
+        condition: service_healthy
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        for t in hospital-service-Hospitals hospital-service-Equipment hospital-service-Alerts; do
+          /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:29092 --create --if-not-exists --topic $$t --partitions 1 --replication-factor 1
+        done
+    restart: "no"
+
+  # Web page to watch the events inside Kafka (useful for the demo): http://localhost:8090
+  kafka-ui:
+    image: kafbat/kafka-ui:v1.3.0
+    environment:
+      KAFKA_CLUSTERS_0_NAME: healthlink
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:29092
+    ports:
+      - "127.0.0.1:8090:8080"
+    depends_on:
+      kafka:
+        condition: service_healthy
+
+  # ---- Database-per-service: ONE PostgreSQL server, THREE separate databases ----
+  # (hospital_db, map_db, maintenance_db: each service can only reach its own)
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: healthlink
+      POSTGRES_PASSWORD: healthlink   # local development only
+      POSTGRES_DB: postgres
+    ports:
+      - "127.0.0.1:15433:5432"
+    volumes:
+      - ./postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - healthlink_microservices_postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U healthlink"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # ---- API gateway: one entry point, routes each URL to the right service ----
+  gateway:
+    image: nginx:1.27-alpine
+    volumes:
+      - ./gateway/nginx.conf:/etc/nginx/nginx.conf:ro
+    ports:
+      - "127.0.0.1:8080:8080"
+    extra_hosts:
+      # lets nginx (inside Docker) reach the services running on the laptop
+      - "host.docker.internal:host-gateway"
+
+volumes:
+  healthlink_microservices_postgres:
