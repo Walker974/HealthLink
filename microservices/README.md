@@ -133,7 +133,7 @@ curl -X DELETE http://localhost:8080/api/equipment/1 -H 'Content-Type: applicati
    itself before Microhooks has loaded its lookup tables. A `BeanFactoryPostProcessor` loads them first.
 6. **`@Autowired` on the custom sink's constructor.** Byte Buddy adds a second, hidden constructor,
    so Spring must be told which one to use.
-7. **Build files only:** `microhooks/brokers/kafka/lib/build.gradle` uses `archiveBaseName`
+7. **Build files only:** `microhooks/brokers/kafka/lib/build.gradle` uses `archiveBaseName` instead of the old `baseName` (removed in Gradle 8), and the Microhooks parts compile with Java 17 (their Lombok 1.18.22 does not work with newer compilers). Gradle downloads Java 17 if it is missing. The services use the Byte Buddy plugin 1.17.8 (1.14.5 does not know Java 22+), and its generated classes target Java 17.
    instead of the old `baseName` (removed in Gradle 8). One Gradle wrapper (8.14.3) builds all four parts.
 8. **Normal log noise:** sink-only services print a `FileNotFoundException ... source/ids.bin` at
    startup. It is Microhooks reporting that the service has no source entities.

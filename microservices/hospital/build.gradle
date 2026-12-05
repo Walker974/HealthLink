@@ -14,7 +14,7 @@ plugins {
     id 'java'
     id 'org.springframework.boot' version '3.5.16'                // Spring Boot 3: the version Microhooks was built for
     id 'io.spring.dependency-management' version '1.1.7'          // picks compatible versions of the Spring libraries
-    id 'net.bytebuddy.byte-buddy-gradle-plugin' version '1.14.5'  // same Byte Buddy version as the professor
+    id 'net.bytebuddy.byte-buddy-gradle-plugin' version '1.17.8'  // the version Spring Boot 3.5 uses; 1.14.5 does not know Java 22+
 }
 
 group = 'ma.aui.csc.microservices'
