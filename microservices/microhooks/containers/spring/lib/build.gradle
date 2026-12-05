@@ -34,3 +34,11 @@ dependencies {
     implementation files('../../../core/lib/build/libs/microhooks.jar')
 
 }
+
+// Added for HealthLink: always compile with Java 17. The Lombok version above (1.18.22) does not
+// work with the compilers of Java 21 and later, which many machines now have by default.
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(17)
+    }
+}

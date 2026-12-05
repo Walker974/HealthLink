@@ -58,4 +58,7 @@ byteBuddy {
     transformation {
         plugin = io.microhooks.builder.Builder.class
     }
+    // The helper classes Byte Buddy generates must target Java 17, the version the service runs on,
+    // even when Gradle itself runs on a newer Java (e.g. 21 or 22). Otherwise: UnsupportedClassVersionError.
+    classFileVersion = net.bytebuddy.ClassFileVersion.JAVA_V17
 }
