@@ -3,6 +3,8 @@ package ma.aui.csc.microservices.healthlink.hospital.dtos;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.DecimalMax;
 
 import ma.aui.csc.microservices.healthlink.hospital.entities.Equipment;
 import ma.aui.csc.microservices.healthlink.hospital.entities.EquipmentStatus;
@@ -20,8 +22,8 @@ public final class HospitalDtos {
             @NotBlank String name,
             @NotBlank String city,
             @NotBlank String address,
-            Double latitude,
-            Double longitude,
+            @DecimalMin("-90") @DecimalMax("90") Double latitude,
+            @DecimalMin("-180") @DecimalMax("180") Double longitude,
             String internalNotes) {
     }
 

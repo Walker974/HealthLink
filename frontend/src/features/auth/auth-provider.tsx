@@ -3,6 +3,7 @@ import { getKeycloak, initializeKeycloak } from './keycloak'
 import { staffRoles, type StaffRole } from './types'
 import { ApiError, setTokenProvider } from '@/lib/api/client'
 import { queryClient } from '@/lib/query-client'
+import { disconnectPushDevice } from '@/features/notifications/push-client'
 
 interface AuthState { ready: boolean; authenticated: boolean; roles: StaffRole[]; name: string }
 interface AuthContextValue extends AuthState {
@@ -24,8 +25,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const client = getKeycloak()
     client.onAuthSuccess = synchronize
     client.onAuthRefreshSuccess = synchronize
-    client.onAuthLogout = () => { queryClient.clear(); synchronize() }
-    client.onAuthRefreshError = () => { client.clearToken(); synchronize() }
+    client.onAuthLogout = () => { void disconnectPushDevice(); queryClient.clear(); synchronize() }
+    client.onAuthRefreshError = () => { void disconnectPushDevice(); client.clearToken(); queryClient.clear(); synchronize() }
     const result = await initializeKeycloak()
     synchronize()
     return result
@@ -36,7 +37,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const client = getKeycloak()
       if (!client.authenticated) throw new ApiError(401, 'Sign in to your HealthLink account.')
       try { await client.updateToken(30) }
-      catch { client.clearToken(); synchronize(); throw new ApiError(401, 'Your session has expired. Sign in again.') }
+      catch { void disconnectPushDevice(); client.clearToken(); queryClient.clear(); synchronize(); throw new ApiError(401, 'Your session has expired. Sign in again.') }
       if (!client.token) throw new ApiError(401, 'Sign in to continue.')
       return client.token
     })
@@ -48,6 +49,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await getKeycloak().login({ redirectUri: `${window.location.origin}/workspace` })
   }, [initialize])
   const logout = useCallback(async () => {
+    await disconnectPushDevice().catch(() => {})
     queryClient.clear()
     await getKeycloak().logout({ redirectUri: window.location.origin })
   }, [])

@@ -8,7 +8,6 @@ export const queryClient = new QueryClient({
       retry: (count, error) => !(error instanceof ApiError && error.status < 500) && count < 1,
       refetchOnWindowFocus: true,
     },
-    // A mutation is never silently repeated: a previous attempt may have committed.
     mutations: { retry: false },
   },
 })

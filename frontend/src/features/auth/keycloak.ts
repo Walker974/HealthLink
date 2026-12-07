@@ -6,7 +6,7 @@ let client: Keycloak | undefined
 let initialization: Promise<boolean> | undefined
 
 export function getKeycloak() {
-  client ??= new Keycloak({ url: env.keycloakUrl, realm: env.keycloakRealm, clientId: env.keycloakClientId })
+  client ??= new Keycloak({ url: new URL(env.keycloakUrl, window.location.origin).href.replace(/\/$/, ''), realm: env.keycloakRealm, clientId: env.keycloakClientId })
   return client
 }
 

@@ -40,7 +40,7 @@ export default function AdministrationPage() {
   const [staffRole, setStaffRole] = useState<StaffRole>('HOSPITAL_MANAGER')
   const [linkedStaff, setLinkedStaff] = useState<StaffProfile[]>([])
   const [demoRegions, setDemoRegions] = useState<Region[]>([{ id: 1, code: 'RABAT_SALE_KENITRA', name: 'Rabat-Salé-Kénitra' }])
-  const [demoHospitals, setDemoHospitals] = useState<Hospital[]>(sampleHospitals.map((item, index) => ({ id: item.id, code: `DEMO_${index + 1}`, name: item.name, city: item.city, address: item.address, regionId: 1 })))
+  const [demoHospitals, setDemoHospitals] = useState<Hospital[]>(sampleHospitals.map((item, index) => ({ id: item.id, code: `DEMO_${index + 1}`, name: item.name, city: item.city, address: item.address, regionId: 1, latitude: item.position?.[0] ?? null, longitude: item.position?.[1] ?? null })))
   const regionsQuery = useQuery({ queryKey: ['admin-regions'], queryFn: () => organizationApi.regions(), enabled: !workspace.preview })
   const regions = workspace.preview ? demoRegions : regionsQuery.data?.items || []
   useEffect(() => { if (!regionId && regions.length) setRegionId(regions[0].id) }, [regionId, regions])
@@ -65,7 +65,7 @@ export default function AdministrationPage() {
         else { const created = await organizationApi.createRegion(body); await queryClient.invalidateQueries({ queryKey: ['admin-regions'] }); setRegionId(created.id) }
       } else {
         const body = hospitalSchema.parse({ ...values, regionId: Number(values.regionId) })
-        if (workspace.preview) setDemoHospitals(items => [...items, { ...body, id: Math.max(100, ...items.map(item => item.id)) + 1 }])
+        if (workspace.preview) setDemoHospitals(items => [...items, { ...body, id: Math.max(100, ...items.map(item => item.id)) + 1, latitude: null, longitude: null }])
         else { await organizationApi.createHospital(body); await queryClient.invalidateQueries({ queryKey: ['admin-hospitals'] }) }
       }
       toast.success(workspace.preview ? 'Sample directory updated' : 'Organization record created'); setModal(null)
@@ -78,7 +78,7 @@ export default function AdministrationPage() {
     const values = Object.fromEntries(new FormData(form))
     try {
       const body = staffSchema.parse({ ...values, role: staffRole, hospitalId: needsHospital ? Number(values.hospitalId) || null : null, departmentId: staffRole === 'RADIOLOGY_OPERATOR' ? Number(values.departmentId) || null : null })
-      const created = workspace.preview ? { ...body, id: 900 + linkedStaff.length } : await staffApi.create(body)
+      const created = workspace.preview ? { ...body, id: 900 + linkedStaff.length, active: true } : await staffApi.create(body)
       setLinkedStaff(items => [...items, created]); form.reset(); setStaffRole('HOSPITAL_MANAGER')
       toast.success(workspace.preview ? 'Sample staff profile linked' : 'Staff profile linked')
     } catch (failure) { setError(failure instanceof z.ZodError ? failure.issues[0].message : failure instanceof Error ? failure.message : 'Unable to link this profile.') }

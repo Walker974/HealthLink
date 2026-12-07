@@ -1,5 +1,7 @@
 # HealthLink
 
+> **On the `microservices` branch:** follow [microservices setup](microservices/README.md) for the first switch, then `docker compose up -d --build --wait` runs Hospital, Public Map, Maintenance, Microhooks/Kafka, PostgreSQL, Keycloak, the gateway, and React frontend. The former Docker stack is preserved as `compose.monolith.yaml`. Hospital-scoped staff access runs in the microservices stack; the audit and independent repair-verification workflows remain unported.
+
 ### Find a working imaging service. Keep the repair cycle accountable.
 
 **A cloud-oriented platform for public-hospital imaging availability in Morocco.**

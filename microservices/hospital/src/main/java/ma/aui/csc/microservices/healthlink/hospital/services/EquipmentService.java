@@ -5,6 +5,9 @@ import java.util.List;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.access.AccessDeniedException;
+import ma.aui.csc.microservices.healthlink.security.CurrentUser;
 
 import io.microhooks.common.Event;
 import io.microhooks.source.EventProducer;
@@ -24,30 +27,41 @@ public class EquipmentService {
     private final EquipmentRepository equipmentRepository;
     private final HospitalRepository hospitalRepository;
     private final EventProducer eventProducer;
+    private final StaffAccess access;
 
     // Constructor injection. @Lazy: Spring injects a stand-in, and creates the real EventProducer
     // only the first time we use it (after Microhooks has connected to Kafka).
     public EquipmentService(EquipmentRepository equipmentRepository,
                             HospitalRepository hospitalRepository,
-                            @Lazy EventProducer eventProducer) {
+                            @Lazy EventProducer eventProducer, StaffAccess access) {
         this.equipmentRepository = equipmentRepository;
         this.hospitalRepository = hospitalRepository;
         this.eventProducer = eventProducer;
+        this.access = access;
     }
 
     @Transactional(readOnly = true)
+    @PreAuthorize("hasAnyRole('HOSPITAL_MANAGER','MAINTENANCE_TECHNICIAN')")
     public List<Equipment> findAll(Long hospitalId) {
-        return hospitalId == null ? equipmentRepository.findAll() : equipmentRepository.findByHospitalId(hospitalId);
+        Long ownHospital = access.hospital();
+        if (hospitalId != null) access.requireHospital(hospitalId);
+        return equipmentRepository.findByHospitalId(ownHospital);
     }
 
     @Transactional(readOnly = true)
+    @PreAuthorize("hasAnyRole('HOSPITAL_MANAGER','MAINTENANCE_TECHNICIAN')")
     public Equipment findById(Long id) {
-        return equipmentRepository.findById(id)
+        Equipment equipment = equipmentRepository.findById(id)
                 .orElseThrow(() -> new NotFoundException("Equipment " + id + " not found"));
+        access.requireHospital(equipment.getHospitalId());
+        return equipment;
     }
 
     /** USE CASE 1: saving is enough, Microhooks streams the public copy on "Equipment". */
+    @PreAuthorize("hasRole('HOSPITAL_MANAGER')")
     public Equipment create(EquipmentRequest request) {
+        access.requireRole("HOSPITAL_MANAGER");
+        access.requireHospital(request.hospitalId());
         if (!hospitalRepository.existsById(request.hospitalId())) {
             throw new NotFoundException("Hospital " + request.hospitalId() + " not found");
         }
@@ -71,8 +85,13 @@ public class EquipmentService {
      *   - runs the two rules in Equipment (equipmentDown / equipmentRestored) and, if one returns
      *     an event, sends it on "Alerts" (Maintenance opens or closes a ticket).
      */
+    @PreAuthorize("hasAnyRole('HOSPITAL_MANAGER','MAINTENANCE_TECHNICIAN')")
     public Equipment changeStatus(Long id, EquipmentStatus newStatus) {
         Equipment equipment = findById(id);
+        String role = access.current().getRole();
+        if (!role.equals("HOSPITAL_MANAGER") &&
+                !(role.equals("MAINTENANCE_TECHNICIAN") && newStatus == EquipmentStatus.UNDER_MAINTENANCE))
+            throw new AccessDeniedException("This role cannot apply that equipment status");
         equipment.changeStatus(newStatus);
         return equipment;
     }
@@ -82,7 +101,9 @@ public class EquipmentService {
      * Retiring a machine is a business action, not just a field change, so the developer decides
      * when to send "EquipmentRetired" and on which stream.
      */
+    @PreAuthorize("hasRole('HOSPITAL_MANAGER')")
     public void retire(Long id, String reason) {
+        access.requireRole("HOSPITAL_MANAGER");
         Equipment equipment = findById(id);
         EquipmentAlert payload = EquipmentAlert.of(equipment, equipment.getStatus().name());
 

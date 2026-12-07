@@ -11,6 +11,9 @@ import { useAuth } from '@/features/auth/auth-provider'
 import { useStaffProfile } from '@/features/auth/api'
 import { roleLabels, staffRoles, type StaffRole } from '@/features/auth/types'
 import { organizationApi } from '@/features/organization/api'
+import { ApiError } from '@/lib/api/client'
+import { env } from '@/lib/env'
+import { MicroservicesWorkspace } from '@/features/staff/pages/microservices-workspace'
 import { useOnline } from '@/lib/use-online'
 import { usePreview } from '@/lib/use-preview'
 import { WorkspaceProvider, type WorkspaceIdentity } from '@/app/providers/workspace-provider'
@@ -26,20 +29,26 @@ export default function WorkspaceLayout() {
   useEffect(() => { if (!preview.enabled) void auth.initialize().catch(setAuthError) }, [preview.enabled, auth.initialize])
   const role = preview.enabled ? preview.role : profile.data?.role || (auth.roles.includes('PLATFORM_ADMIN') ? 'PLATFORM_ADMIN' : undefined)
   const hospital = useQuery({ queryKey: ['workspace-hospital', profile.data?.hospitalId],
-    enabled: !preview.enabled && !!profile.data?.hospitalId,
+    enabled: !preview.enabled && env.apiMode !== 'microservices' && !!profile.data?.hospitalId,
     queryFn: () => organizationApi.hospital(profile.data!.hospitalId!),
   })
   if (!preview.enabled) {
     if (authError) return <ErrorState error={authError} retry={() => window.location.reload()} />
     if (!auth.ready || (auth.authenticated && profile.isPending && !auth.roles.includes('PLATFORM_ADMIN'))) return <LoadingState />
     if (!auth.authenticated) return <Navigate to="/staff" replace />
-    if (!role || !auth.roles.includes(role)) return <div className="signed-out-state"><ErrorState error={profile.error || new Error('Your account needs an active staff profile matching its Keycloak role. Please contact your administrator.')} /><Button asChild><Link to="/staff">Return to sign in</Link></Button></div>
+    if (!role || !auth.roles.includes(role)) {
+      const error = !profile.error || (profile.error instanceof ApiError && profile.error.status === 403)
+        ? new Error('Your account needs an active staff profile with a matching role. If your access was just updated, sign out and sign in again.')
+        : profile.error
+      return <div className="signed-out-state"><ErrorState error={error} /><Button onClick={() => void auth.logout()}>Sign out and try again</Button></div>
+    }
   }
+  if (env.apiMode === 'microservices' && !preview.enabled) return <MicroservicesWorkspace role={role!} profile={profile.data} />
   const identity: WorkspaceIdentity = { role: role!, name: preview.enabled ? previewNames[role!] : profile.data?.fullName || auth.name,
     hospitalName: preview.enabled ? hospitalRoles.includes(role!) ? 'Hay Riad Regional Hospital' : 'HealthLink administration'
       : hospital.data?.name || (role === 'PLATFORM_ADMIN' ? 'Platform administration' : role === 'MINISTRY_OFFICER' ? 'Ministry workspace' : 'Your assigned hospital'),
     profile: preview.enabled ? { id: role === 'MAINTENANCE_TECHNICIAN' ? 2 : role === 'HOSPITAL_MANAGER' ? 3 : 1,
-      keycloakSubject: 'sample-profile', fullName: previewNames[role!], email: 'demo@example.test', role: role!, hospitalId: hospitalRoles.includes(role!) ? 101 : null, departmentId: role === 'RADIOLOGY_OPERATOR' ? 10 : null } : profile.data,
+      keycloakSubject: 'sample-profile', fullName: previewNames[role!], email: 'demo@example.test', role: role!, active: true, hospitalId: hospitalRoles.includes(role!) ? 101 : null, departmentId: role === 'RADIOLOGY_OPERATOR' ? 10 : null } : profile.data,
   }
   return <WorkspaceProvider identity={identity}><WorkspaceShell identity={identity} /></WorkspaceProvider>
 }

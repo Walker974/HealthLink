@@ -22,13 +22,13 @@ export async function api<T>(path: string, options: RequestInit & { authenticate
     ...request, headers, cache: 'no-store', credentials: 'omit',
   })
   if (!response.ok) {
-    const problem = await response.json().catch(() => ({})) as { detail?: string; message?: string }
+    const problem = await response.json().catch(() => ({})) as { detail?: string; message?: string; error?: string }
     const fallback = response.status === 409
       ? 'This record changed. Refresh it and review the latest version before trying again.'
       : response.status === 403
         ? 'Your staff assignment does not allow this action.'
         : response.status === 401 ? 'Your session has expired. Sign in again.' : `Request failed (${response.status}).`
-    throw new ApiError(response.status, problem.detail || problem.message || fallback)
+    throw new ApiError(response.status, problem.detail || problem.message || problem.error || fallback)
   }
   return response.status === 204 ? undefined as T : response.json() as Promise<T>
 }

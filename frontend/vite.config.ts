@@ -11,6 +11,9 @@ export default defineConfig(({ mode }) => {
       react(),
       tailwindcss(),
       VitePWA({
+        strategies: 'injectManifest',
+        srcDir: 'src',
+        filename: 'sw.ts',
         registerType: 'prompt',
         injectRegister: false,
         includeAssets: ['favicon.svg', 'icon-maskable.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png'],
@@ -33,13 +36,10 @@ export default defineConfig(({ mode }) => {
             { src: '/icon-maskable.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'maskable' },
           ],
         },
-        workbox: {
+        injectManifest: {
+          rollupFormat: 'iife',
           globPatterns: ['**/*.{js,css,html,svg,png,woff,woff2}'],
           maximumFileSizeToCacheInBytes: 3_000_000,
-          navigateFallbackDenylist: [/^\/api(?:\/|$)/, /^\/realms\//, /^\/swagger/],
-          // Authenticated API responses and external map tiles are never cached here.
-          runtimeCaching: [],
-          cleanupOutdatedCaches: true,
         },
       }),
     ],
@@ -48,12 +48,18 @@ export default defineConfig(({ mode }) => {
       port: 5173,
       strictPort: true,
       host: "0.0.0.0",
-      proxy: { '/api': { target: env.API_PROXY_TARGET || 'http://127.0.0.1:8080', changeOrigin: true } },
+      proxy: {
+        '/api': { target: env.API_PROXY_TARGET || 'http://127.0.0.1:8080', changeOrigin: true },
+        '/auth': { target: env.KEYCLOAK_PROXY_TARGET || 'http://127.0.0.1:8180', changeOrigin: true, rewrite: path => path.replace(/^\/auth/, '') },
+      },
     },
     preview: {
       port: 4173,
       strictPort: true,
-      proxy: { '/api': { target: env.API_PROXY_TARGET || 'http://127.0.0.1:8080', changeOrigin: true } },
+      proxy: {
+        '/api': { target: env.API_PROXY_TARGET || 'http://127.0.0.1:8080', changeOrigin: true },
+        '/auth': { target: env.KEYCLOAK_PROXY_TARGET || 'http://127.0.0.1:8180', changeOrigin: true, rewrite: path => path.replace(/^\/auth/, '') },
+      },
     },
     build: { target: 'es2022', chunkSizeWarningLimit: 800 },
   }

@@ -96,8 +96,8 @@ h1,h2,h3,h4 { font-family: 'Manrope', sans-serif; letter-spacing: -.04em; font-w
 .map-panel { min-height: 680px; position: relative; overflow: hidden; border-radius: 14px; border: 1px solid #dce5dc; isolation: isolate; background: #e9eee7; }
 .hospital-map { height: 100%; width: 100%; min-height: 680px; z-index: 0; background: #e8ede4; }
 .hospital-map .leaflet-tile-pane { filter: saturate(.55) contrast(.92) brightness(1.03); }
-.hospital-map .leaflet-control-attribution { font-size: 8px; background: #ffffffc9; }
-.hospital-map .leaflet-control-zoom { margin-top: 78px; margin-left: 20px; border: 1px solid #d4dfd6; box-shadow: 0 2px 7px #142c1510; }
+.hospital-map.leaflet-container .leaflet-control-attribution { font-size: 10px; background: #ffffffc9; }
+.hospital-map .leaflet-top .leaflet-control-zoom { margin-top: 78px; margin-left: 20px; border: 1px solid #d4dfd6; box-shadow: 0 2px 7px #142c1510; }
 .hospital-map .leaflet-control-zoom a { color: #4b6955; }
 .map-top-label { position: absolute; inset: 18px 18px auto 18px; display: flex; justify-content: space-between; align-items: center; pointer-events: none; z-index: 5; }
 .map-top-label > span { background: #fffffff0; border: 1px solid #e1e7dd; border-radius: 8px; padding: 9px 12px; font-size: 10px; display: flex; align-items: center; gap: 6px; color: #5b7661; box-shadow: 0 2px 8px #203f2010; }
@@ -111,7 +111,8 @@ h1,h2,h3,h4 { font-family: 'Manrope', sans-serif; letter-spacing: -.04em; font-w
 .hospital-marker > span::first-letter { font-size: 0; }
 .hospital-marker.under_maintenance > span { background: #b58a39; }.hospital-marker.out_of_service > span { background: #b56750; }
 .hospital-marker.is-selected { filter: drop-shadow(0 0 5px #0e6b5c70); }
-.map-placeholder { position: absolute; inset: 0; background-color: #e9eee6; background-image: linear-gradient(90deg, transparent 48%, #ffffff80 49%, #ffffff80 51%, transparent 52%), linear-gradient(0deg, transparent 48%, #ffffff90 49%, #ffffff90 51%, transparent 52%); background-size: 135px 135px; }
+.map-notice { position: absolute; z-index: 450; bottom: 74px; left: 20px; right: 20px; margin: auto; max-width: 360px; background: #fffffff2; color: #355b50; border: 1px solid #d4dfd6; border-radius: 12px; padding: 12px 16px; font-size: 12px; text-align: center; box-shadow: 0 3px 16px #142c1512; pointer-events: auto; }
+.map-notice button { display: block; margin: 8px auto 0; color: #0e6b5c; font-weight: 700; text-decoration: underline; }
 .map-placeholder-river { height: 120%; width: 66px; background: #c4dcdf; position: absolute; transform: rotate(33deg); top: -10%; right: 24%; }
 .map-placeholder-block { position: absolute; border-radius: 45% 55%; background: #d6e1cf; width: 110px; height: 110px; transform: rotate(20deg); }.map-placeholder-block.one { left: 40px; top: 100px; }.map-placeholder-block.two { right: 35px; bottom: 70px; width: 150px; height: 110px; }
 .map-placeholder-message { position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); width: min(330px, 80%); padding: 30px; text-align: center; background: #ffffffed; border: 1px solid #fff; box-shadow: 0 7px 40px #365d3412; border-radius: 15px; }

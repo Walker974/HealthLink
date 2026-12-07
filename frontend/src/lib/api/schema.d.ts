@@ -110,13 +110,57 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * List staff profiles
+         * @description PLATFORM_ADMIN sees all staff, optionally filtered by hospitalId. HOSPITAL_MANAGER sees only their own hospital. Page is zero-based; size must be 1–100.
+         */
+        get: operations["list_1"];
         put?: never;
         /**
          * Link a Keycloak user to a staff profile
          * @description Requires PLATFORM_ADMIN. The user must be created and assigned the matching realm role in Keycloak separately. This endpoint stores the immutable Keycloak subject and organizational assignment; it does not create Keycloak accounts, set passwords or grant realm roles. Hospital roles require a hospital. Only RADIOLOGY_OPERATOR requires a department, which must belong to that hospital. PLATFORM_ADMIN and MINISTRY_OFFICER have neither assignment.
          */
         post: operations["create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/staff/{id}/deactivate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Deactivate a staff profile
+         * @description Soft delete: history is kept. HOSPITAL_MANAGER may deactivate operators and technicians of their own hospital; PLATFORM_ADMIN may deactivate anyone. You cannot deactivate yourself.
+         */
+        post: operations["deactivate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/staff/{id}/activate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reactivate a staff profile
+         * @description Same permissions as deactivation.
+         */
+        post: operations["activate"];
         delete?: never;
         options?: never;
         head?: never;
@@ -187,6 +231,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/imaging-types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List imaging types
+         * @description Public. Active imaging services, sorted by name.
+         */
+        get: operations["list_2"];
+        put?: never;
+        /**
+         * Add an imaging type
+         * @description Requires PLATFORM_ADMIN. Codes are unique.
+         */
+        post: operations["create_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/equipment": {
         parameters: {
             query?: never;
@@ -194,7 +262,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * List equipment in your hospital
+         * @description Hospital staff. Managers and technicians see their own hospital; radiology operators see only their own department. Optional filters: departmentId and status. Page is zero-based; size must be 1–100.
+         */
+        get: operations["list_3"];
         put?: never;
         /**
          * Register equipment
@@ -205,6 +277,26 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/organization/hospitals/{hospitalId}/location": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Record a hospital's location
+         * @description Requires PLATFORM_ADMIN. Sets WGS 84 coordinates so the hospital appears in nearby availability searches. Both latitude and longitude are required.
+         */
+        patch: operations["updateHospitalLocation"];
         trace?: never;
     };
     "/api/equipment/{id}/status": {
@@ -240,6 +332,26 @@ export interface paths {
          * @description Hospital staff in their own hospital; operators are restricted to their department.
          */
         get: operations["get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/work-orders/queue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Your hospital's repair queue
+         * @description Hospital staff. Unverified work orders of your own hospital, oldest first; radiology operators only see their department. Optional status filter. Page is zero-based; size must be 1–100.
+         */
+        get: operations["queue"];
         put?: never;
         post?: never;
         delete?: never;
@@ -368,6 +480,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/ministry/availability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Availability by region and nationwide
+         * @description Requires MINISTRY_OFFICER with an active staff profile. Counts active machines per status for every active region, plus national totals. Optional imagingType filter.
+         */
+        get: operations["availability"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/equipment/{id}": {
         parameters: {
             query?: never;
@@ -420,6 +552,46 @@ export interface paths {
          * @description Public citizen search by imaging type code and city. No account or token is required. Returns active equipment whose status is AVAILABLE; an empty list means no matches.
          */
         get: operations["findAvailable"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/availability/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Subscribe to live equipment status changes
+         * @description Public Server-Sent Events stream. Events: 'connected' once, then 'equipment-status' after every committed change (equipmentId, hospitalId, imagingTypeCode, previousStatus, status, statusUpdatedAt). Open it with the browser's EventSource. After a reconnection, reload the current state with the REST search, because missed events are not replayed.
+         */
+        get: operations["stream"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/availability/nearby": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Find nearby hospitals with a working imaging service
+         * @description Public; no account or token. Returns hospitals within the radius that have at least one AVAILABLE machine of the type, nearest first. The position is rounded to about 1 km and is never stored. Results may be served from a short-lived cache that is cleared on every change.
+         */
+        get: operations["nearby"];
         put?: never;
         post?: never;
         delete?: never;
@@ -550,6 +722,8 @@ export interface components {
             hospitalId?: number;
             /** Format: int64 */
             departmentId?: number;
+            /** @description False after deactivation; inactive staff cannot use staff operations */
+            active?: boolean;
         };
         CreateRegionRequest: {
             /**
@@ -584,6 +758,18 @@ export interface components {
              * @example 1
              */
             regionId: number;
+            /**
+             * Format: double
+             * @description Optional WGS 84 latitude; provide it together with longitude
+             * @example 34.0331
+             */
+            latitude?: number;
+            /**
+             * Format: double
+             * @description Optional WGS 84 longitude; provide it together with latitude
+             * @example -5.0003
+             */
+            longitude?: number;
         };
         HospitalResponse: {
             /** Format: int64 */
@@ -594,6 +780,16 @@ export interface components {
             address?: string;
             /** Format: int64 */
             regionId?: number;
+            /**
+             * Format: double
+             * @description WGS 84 latitude, or null when the location is not recorded yet
+             */
+            latitude?: number;
+            /**
+             * Format: double
+             * @description WGS 84 longitude, or null when the location is not recorded yet
+             */
+            longitude?: number;
         };
         CreateDepartmentRequest: {
             /**
@@ -617,6 +813,21 @@ export interface components {
             name?: string;
             /** Format: int64 */
             hospitalId?: number;
+        };
+        CreateImagingTypeRequest: {
+            /**
+             * @description Unique code used in searches and URLs
+             * @example PET_CT
+             */
+            code: string;
+            /** @example PET-CT */
+            name: string;
+        };
+        ImagingTypeResponse: {
+            /** Format: int64 */
+            id?: number;
+            code?: string;
+            name?: string;
         };
         RegisterEquipmentRequest: {
             /**
@@ -658,6 +869,20 @@ export interface components {
             city?: string;
             address?: string;
         };
+        UpdateHospitalLocationRequest: {
+            /**
+             * Format: double
+             * @description WGS 84 latitude
+             * @example 34.0331
+             */
+            latitude: number;
+            /**
+             * Format: double
+             * @description WGS 84 longitude
+             * @example -5.0003
+             */
+            longitude: number;
+        };
         ChangeStatusRequest: {
             /**
              * @description Only OUT_OF_SERVICE is accepted by the fault-reporting endpoint. This compatibility endpoint creates a work order. Prefer POST /api/work-orders.
@@ -673,6 +898,17 @@ export interface components {
             version: number;
             /** @example Scanner fails its startup self-test */
             description: string;
+        };
+        PageResponseStaffResponse: {
+            items?: components["schemas"]["StaffResponse"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalElements?: number;
+            /** Format: int32 */
+            totalPages?: number;
         };
         PageResponseRegionResponse: {
             items?: components["schemas"]["RegionResponse"][];
@@ -755,6 +991,52 @@ export interface components {
              */
             totalPages?: number;
         };
+        AvailabilityFigures: {
+            /** Format: int64 */
+            hospitals?: number;
+            /** Format: int64 */
+            totalMachines?: number;
+            /** Format: int64 */
+            available?: number;
+            /** Format: int64 */
+            outOfService?: number;
+            /** Format: int64 */
+            underMaintenance?: number;
+            /**
+             * Format: double
+             * @description Share of machines that are available, in percent with one decimal; null when there are no machines
+             */
+            availabilityPercent?: number;
+        };
+        AvailabilitySummaryResponse: {
+            /**
+             * @description Imaging type filter, or null for all types
+             * @example MRI
+             */
+            imagingType?: string;
+            /** Format: date-time */
+            generatedAt?: string;
+            national?: components["schemas"]["AvailabilityFigures"];
+            regions?: components["schemas"]["RegionAvailability"][];
+        };
+        RegionAvailability: {
+            /** Format: int64 */
+            regionId?: number;
+            code?: string;
+            name?: string;
+            figures?: components["schemas"]["AvailabilityFigures"];
+        };
+        PageResponseEquipmentResponse: {
+            items?: components["schemas"]["EquipmentResponse"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalElements?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
         AuditResponse: {
             /** Format: uuid */
             id?: string;
@@ -790,6 +1072,36 @@ export interface components {
             totalElements?: number;
             /** Format: int32 */
             totalPages?: number;
+        };
+        SseEmitter: {
+            /** Format: int64 */
+            timeout?: number;
+        };
+        NearbyHospitalResponse: {
+            /** Format: int64 */
+            hospitalId?: number;
+            hospitalName?: string;
+            city?: string;
+            address?: string;
+            /** Format: double */
+            latitude?: number;
+            /** Format: double */
+            longitude?: number;
+            /**
+             * Format: double
+             * @description Approximate road-independent distance in kilometres (about 1 km precision)
+             */
+            distanceKm?: number;
+            /**
+             * Format: int64
+             * @description Number of working machines of the requested type in this hospital
+             */
+            availableCount?: number;
+            /**
+             * Format: date-time
+             * @description Most recent status change among those machines
+             */
+            lastStatusChange?: string;
         };
     };
     responses: {
@@ -973,6 +1285,33 @@ export interface operations {
             409: components["responses"]["Conflict"];
         };
     };
+    list_1: {
+        parameters: {
+            query?: {
+                hospitalId?: number;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of staff profiles */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PageResponseStaffResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
     create: {
         parameters: {
             query?: never;
@@ -1000,6 +1339,58 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+        };
+    };
+    deactivate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Profile deactivated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["StaffResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    activate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Profile reactivated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["StaffResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     listRegions: {
@@ -1120,6 +1511,84 @@ export interface operations {
             409: components["responses"]["Conflict"];
         };
     };
+    list_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Active imaging types */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ImagingTypeResponse"][];
+                };
+            };
+        };
+    };
+    create_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateImagingTypeRequest"];
+            };
+        };
+        responses: {
+            /** @description Imaging type created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ImagingTypeResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    list_3: {
+        parameters: {
+            query?: {
+                /** @description Defaults to your own hospital */
+                hospitalId?: number;
+                departmentId?: number;
+                status?: "AVAILABLE" | "OUT_OF_SERVICE" | "UNDER_MAINTENANCE";
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of equipment */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PageResponseEquipmentResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
     register: {
         parameters: {
             query?: never;
@@ -1142,6 +1611,37 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["EquipmentResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    updateHospitalLocation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                hospitalId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateHospitalLocationRequest"];
+            };
+        };
+        responses: {
+            /** @description Location recorded */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["HospitalResponse"];
                 };
             };
             400: components["responses"]["BadRequest"];
@@ -1189,6 +1689,26 @@ export interface operations {
             path: {
                 id: number;
             };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    queue: {
+        parameters: {
+            query?: {
+                status?: "OPEN" | "IN_PROGRESS" | "AWAITING_VERIFICATION" | "VERIFIED";
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
             cookie?: never;
         };
         requestBody?: never;
@@ -1356,6 +1876,35 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
+    availability: {
+        parameters: {
+            query?: {
+                /**
+                 * @description Imaging type code; omit for all types
+                 * @example MRI
+                 */
+                imagingType?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Availability summary */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AvailabilitySummaryResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
     get_1: {
         parameters: {
             query?: never;
@@ -1437,6 +1986,73 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["EquipmentResponse"][];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+        };
+    };
+    stream: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description An open event stream */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["SseEmitter"];
+                };
+            };
+        };
+    };
+    nearby: {
+        parameters: {
+            query: {
+                /**
+                 * @description Imaging type code
+                 * @example MRI
+                 */
+                type: string;
+                /**
+                 * @description Latitude of the citizen
+                 * @example 33.99
+                 */
+                lat: number;
+                /**
+                 * @description Longitude of the citizen
+                 * @example -6.85
+                 */
+                lng: number;
+                /**
+                 * @description Search radius in kilometres (1–500)
+                 * @example 50
+                 */
+                radiusKm?: number;
+                /**
+                 * @description Maximum number of hospitals (1–50)
+                 * @example 20
+                 */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Matching hospitals; empty when none */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["NearbyHospitalResponse"][];
                 };
             };
             400: components["responses"]["BadRequest"];

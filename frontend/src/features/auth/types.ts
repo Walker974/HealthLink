@@ -8,3 +8,4 @@ export const roleLabels: Record<StaffRole, string> = {
   HOSPITAL_MANAGER: 'Hospital manager', MINISTRY_OFFICER: 'Ministry officer', PLATFORM_ADMIN: 'Platform administrator',
 }
 export type StaffProfile = ApiModel<components['schemas']['StaffResponse'], 'hospitalId' | 'departmentId'>
+export type CreateStaffProfile = ApiModel<components['schemas']['CreateStaffRequest'], 'hospitalId' | 'departmentId'>

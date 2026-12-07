@@ -65,7 +65,7 @@ export default function SearchPage() {
         <form className="city-search" onSubmit={submit}><MapPin size={20} aria-hidden="true" />
           <div><label htmlFor="city-search">Where are you looking?</label><Input id="city-search" name="city" list="city-options" value={cityDraft}
             onChange={e => setCityDraft(e.target.value)} placeholder="Enter a city" maxLength={100} required autoComplete="address-level2" /></div>
-          <datalist id="city-options">{['Rabat', 'Fes', 'Casablanca', 'Marrakech', 'Tanger', 'Agadir', 'Meknes', 'Oujda'].map(item => <option key={item} value={item} />)}</datalist>
+          <datalist id="city-options">{['Rabat', 'Fes', 'Casablanca', 'Marrakech', 'Tanger', 'Agadir', 'Meknes', 'Oujda', 'Ifrane'].map(item => <option key={item} value={item} />)}</datalist>
           <Button type="submit" size="icon" aria-label="Search this city"><Search size={19} /></Button>
         </form>
         <div className="imaging-filters" aria-label="Imaging type">{imagingTypes.map(item => {
@@ -108,10 +108,7 @@ export default function SearchPage() {
                 </EmptyState>}
         </div>
         <div className="map-panel" aria-label="Hospital map">
-          {hospitals.some(h => h.position) ? <Suspense fallback={<Skeleton className="h-full w-full" />}><HospitalMap hospitals={hospitals} selectedId={selected?.id} onSelect={setSelected} userPosition={origin} /></Suspense>
-            : <div className="map-placeholder"><div className="map-placeholder-river" /><div className="map-placeholder-block one" /><div className="map-placeholder-block two" />
-              <div className="map-placeholder-message"><span><MapPin size={29} /></span><h3>A clearer picture of nearby care</h3><p>{query.data?.hospitals.length ? 'Hospital names and addresses are ready in the list. Map pins will appear when verified coordinates are available.' : 'Choose a city and imaging type to explore available public hospital services.'}</p></div>
-            </div>}
+          <Suspense fallback={<Skeleton className="h-full w-full" />}><HospitalMap city={city} hospitals={hospitals} selectedId={selected?.id} onSelect={setSelected} userPosition={origin} /></Suspense>
           <div className="map-top-label"><span><MapPin size={14} />{origin ? 'Your location' : city}{preview.enabled ? ' · illustrative locations' : ''}</span><Button variant="outline" size="icon" aria-label={view === 'map' ? 'Restore list and map' : 'Expand map'} onClick={() => setView(view === 'map' ? 'split' : 'map')}><Maximize2 size={15} /></Button></div>
           <div className="map-legend"><span><i className="legend-good" />Available</span><span><i className="legend-pending" />In repair</span><span><i className="legend-bad" />Out of service</span></div>
         </div>

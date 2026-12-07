@@ -52,14 +52,13 @@ class PostgresMigrationTests {
 
     @Test
     void freshMigrationsEnforceSingleOpenOrderAndAppendOnlyHistory() throws Exception {
-        assertThat(flyway(false).migrate().migrationsExecuted).isEqualTo(3);
+        assertThat(flyway(false).migrate().migrationsExecuted).isEqualTo(4);
         try (var connection = connection(); var statement = connection.createStatement()) {
             statement.execute("INSERT INTO regions(id, code, name) VALUES (1, 'DEMO', 'Demo region')");
             statement.execute("INSERT INTO hospitals(id, code, name, city, address, region_id) VALUES (1, 'DEMO', 'Demo hospital', 'Fes', 'Demo', 1)");
             statement.execute("INSERT INTO departments(id, code, name, hospital_id) VALUES (1, 'RAD', 'Radiology', 1)");
-            statement.execute("INSERT INTO imaging_types(id, code, name) VALUES (1, 'MRI', 'MRI')");
             statement.execute("INSERT INTO equipment(id, serial_number, model, status, status_updated_at, department_id, imaging_type_id) "
-                    + "VALUES (1, 'DEMO', 'Demo', 'OUT_OF_SERVICE', CURRENT_TIMESTAMP, 1, 1)");
+                    + "VALUES (1, 'DEMO', 'Demo', 'OUT_OF_SERVICE', CURRENT_TIMESTAMP, 1, (SELECT id FROM imaging_types WHERE code = 'MRI'))");
             statement.execute("INSERT INTO staff_members(id, full_name, email, keycloak_subject, role, hospital_id, department_id) "
                     + "VALUES (1, 'Demo Operator', 'operator@example.test', 'operator', 'RADIOLOGY_OPERATOR', 1, 1)");
             statement.execute("INSERT INTO staff_members(id, full_name, email, keycloak_subject, role, hospital_id) "
@@ -109,14 +108,15 @@ class PostgresMigrationTests {
                         + "(4, 'NOWHERE', 'No location yet', 'Rabat', 'Demo', 1, NULL, NULL)");
                 statement.execute("INSERT INTO departments(id, code, name, hospital_id) VALUES "
                         + "(1, 'RAD', 'Radiology', 1), (2, 'RAD', 'Radiology', 2), (3, 'RAD', 'Radiology', 3), (4, 'RAD', 'Radiology', 4)");
-                statement.execute("INSERT INTO imaging_types(id, code, name) VALUES (1, 'MRI', 'MRI'), (2, 'CT', 'CT')");
+                long mri = new JdbcTemplate(single).queryForObject("SELECT id FROM imaging_types WHERE code = 'MRI'", Long.class);
+                long ct = new JdbcTemplate(single).queryForObject("SELECT id FROM imaging_types WHERE code = 'CT'", Long.class);
                 statement.execute("INSERT INTO equipment(id, serial_number, model, status, status_updated_at, department_id, imaging_type_id) VALUES "
-                        + "(1, 'R1', 'Demo', 'AVAILABLE', CURRENT_TIMESTAMP, 1, 1),"
-                        + "(2, 'F1', 'Demo', 'AVAILABLE', CURRENT_TIMESTAMP, 2, 1),"
-                        + "(3, 'F2', 'Demo', 'AVAILABLE', CURRENT_TIMESTAMP, 2, 1),"
-                        + "(4, 'C1', 'Demo', 'OUT_OF_SERVICE', CURRENT_TIMESTAMP, 3, 1),"
-                        + "(5, 'N1', 'Demo', 'AVAILABLE', CURRENT_TIMESTAMP, 4, 1),"
-                        + "(6, 'C2', 'Demo', 'AVAILABLE', CURRENT_TIMESTAMP, 3, 2)");
+                        + "(1, 'R1', 'Demo', 'AVAILABLE', CURRENT_TIMESTAMP, 1, " + mri + "),"
+                        + "(2, 'F1', 'Demo', 'AVAILABLE', CURRENT_TIMESTAMP, 2, " + mri + "),"
+                        + "(3, 'F2', 'Demo', 'AVAILABLE', CURRENT_TIMESTAMP, 2, " + mri + "),"
+                        + "(4, 'C1', 'Demo', 'OUT_OF_SERVICE', CURRENT_TIMESTAMP, 3, " + mri + "),"
+                        + "(5, 'N1', 'Demo', 'AVAILABLE', CURRENT_TIMESTAMP, 4, " + mri + "),"
+                        + "(6, 'C2', 'Demo', 'AVAILABLE', CURRENT_TIMESTAMP, 3, " + ct + ")");
             }
             var query = new NearbyAvailabilityQuery(new JdbcTemplate(single));
 
@@ -141,15 +141,30 @@ class PostgresMigrationTests {
             ScriptUtils.executeSqlScript(connection, new ClassPathResource("db/migration/postgresql/V1__original_schema.sql"));
             try (var statement = connection.createStatement()) {
                 statement.execute("INSERT INTO regions(id, code, name) VALUES (111, 'LEGACY', 'Preserved region')");
+                statement.execute("INSERT INTO imaging_types(id, code, name, active) VALUES "
+                        + "(1, 'MRI', 'Existing MRI name', FALSE), (2, 'PET_CT', 'Existing PET-CT', TRUE)");
             }
         }
-        assertThat(flyway(true).migrate().migrationsExecuted).isEqualTo(2);
+        assertThat(flyway(true).migrate().migrationsExecuted).isEqualTo(3);
         try (var connection = connection(); var statement = connection.createStatement();
              var result = statement.executeQuery("SELECT name, version FROM regions WHERE id = 111")) {
             assertThat(result.next()).isTrue();
             assertThat(result.getString(1)).isEqualTo("Preserved region");
             assertThat(result.getLong(2)).isZero();
         }
+        try (var connection = connection(); var statement = connection.createStatement();
+             var result = statement.executeQuery("SELECT id, name, active FROM imaging_types WHERE code = 'MRI'")) {
+            assertThat(result.next()).isTrue();
+            assertThat(result.getLong(1)).isEqualTo(1);
+            assertThat(result.getString(2)).isEqualTo("Existing MRI name");
+            assertThat(result.getBoolean(3)).isFalse();
+        }
+        try (var connection = connection(); var statement = connection.createStatement();
+             var result = statement.executeQuery("SELECT COUNT(*) FROM imaging_types WHERE active = TRUE AND code IN ('CT', 'XRAY', 'US', 'PET_CT')")) {
+            assertThat(result.next()).isTrue();
+            assertThat(result.getInt(1)).isEqualTo(4);
+        }
+        assertThat(flyway(false).migrate().migrationsExecuted).isZero();
     }
 
     @Test

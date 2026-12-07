@@ -1,5 +1,7 @@
 # Spring Security and Keycloak
 
+> On the microservices branch, see [same-site sign-in and service authorization](../microservices/README.md). Its public issuer is `http://localhost:5173/auth/realms/healthlink`, with a HealthLink login theme and a separate administration console on port 8180. The detailed endpoint examples below describe the preserved monolith.
+
 HealthLink is an OAuth 2.0 resource server. Staff sign in at Keycloak; the client sends the resulting **access token** as `Authorization: Bearer <token>`. The API verifies the RSA signature, issuer, audience and token lifetime using Spring Security. It does not accept passwords, HTTP Basic authentication or session cookies.
 
 The implementation follows [Spring Security JWT resource server support](https://docs.spring.io/spring-security/reference/servlet/oauth2/resource-server/jwt.html) and [Spring Boot OAuth2 configuration](https://docs.spring.io/spring-boot/reference/security/oauth2.html). The local identity service uses the [Keycloak container and realm import mechanism](https://www.keycloak.org/server/containers).
@@ -100,7 +102,7 @@ Invoke-RestMethod -Uri 'http://localhost:8080/api/staff/me' `
 Invoke-RestMethod -Uri 'http://localhost:8080/api/equipment/available?type=MRI&city=Fes'
 ```
 
-Equipment registration still requires an existing imaging type, as before this change. There is no imaging-type creation endpoint yet.
+Equipment registration requires an existing, active imaging type. Flyway initializes the standard catalog; `GET /api/imaging-types` lists active entries, and a platform administrator can add more through `POST /api/imaging-types`.
 
 ## Frontend integration
 
@@ -114,7 +116,11 @@ The imported `healthlink-web` client uses OpenID Connect Authorization Code flow
 | Frontend origin | `http://localhost:5173` |
 | API base URL | `http://localhost:8080` |
 
-Attach the **access token**, not the ID token, to protected API requests. Refresh it through the identity client when needed. Keep tokens in memory. The realm's default client scope adds `aud: healthlink-api` and `realm_access.roles` to access tokens. No role is assigned automatically to a new user.
+Attach the **access token**, not the ID token, to protected API requests. Refresh it through the identity client when needed. Keep tokens in memory. The `healthlink-api` default client scope adds the user's immutable ID as `sub`, `aud: healthlink-api`, and `realm_access.roles` to access tokens. No role is assigned automatically to a new user.
+
+In Keycloak 25 and later, the access-token subject is supplied by a protocol mapper. This realm includes its own **Subject (sub)** mapper because its custom client scopes do not depend on Keycloak's built-in `basic` scope. Without `sub`, a token can have the correct role and audience while staff profile lookup still returns `403`. See the [Keycloak migration notes](https://github.com/keycloak/keycloak/blob/26.8.1/docs/documentation/upgrading/topics/changes/changes-25_0_0.adoc).
+
+For an existing realm imported before this mapper was added, open **healthlink → Client scopes → healthlink-api → Mappers → Add mapper → By configuration → Subject (sub)**. Name it `healthlink-subject`, enable **Add to access token** and **Add to token introspection**, then save. Both `healthlink-web` and `healthlink-cli` must have `healthlink-api` assigned as a default scope. Sign out and sign in again for a fresh token; a container restart does not update existing tokens or reimport an existing realm.
 
 If the frontend origin changes, update both the Keycloak client's redirect URIs/web origins and `CORS_ALLOWED_ORIGINS`. Comma-separated allowed origins are supported. CORS preflight runs before authentication; cookie credentials are not enabled.
 

@@ -10,13 +10,13 @@ API="${HOSPITAL_API:-http://localhost:8081}"
 
 # Prints the id of the hospital with this code (empty if not found)
 hospital_id() {
-  curl -s "$API/api/hospitals" | grep -o "\"id\":[0-9]*,\"code\":\"$1\"" | head -1 | sed 's/"id":\([0-9]*\).*/\1/'
+  curl -fsS "$API/api/hospitals" | grep -o "\"id\":[0-9]*,\"code\":\"$1\"" | head -1 | sed 's/"id":\([0-9]*\).*/\1/'
 }
 
 # hospital CODE NAME CITY ADDRESS LAT LNG
 hospital() {
   if [ -z "$(hospital_id "$1")" ]; then
-    curl -s -o /dev/null -X POST "$API/api/hospitals" -H 'Content-Type: application/json' \
+    curl -fsS -o /dev/null -X POST "$API/api/hospitals" -H 'Content-Type: application/json' \
       -d "{\"code\":\"$1\",\"name\":\"$2\",\"city\":\"$3\",\"address\":\"$4\",\"latitude\":$5,\"longitude\":$6}"
     echo "  + hospital $2"
   fi
@@ -26,14 +26,14 @@ hospital() {
 machine() {
   local hid; hid="$(hospital_id "$1")"
   local body
-  body=$(curl -s -X POST "$API/api/equipment" -H 'Content-Type: application/json' \
+  body=$(curl -fsS -X POST "$API/api/equipment" -H 'Content-Type: application/json' \
     -d "{\"serialNumber\":\"$2\",\"model\":\"$3\",\"imagingType\":\"$4\",\"hospitalId\":$hid,\"purchaseCost\":$6}")
   local eid; eid=$(echo "$body" | grep -o '"id":[0-9]*' | head -1 | cut -d: -f2)
   if [ -z "$eid" ]; then echo "  = machine $2 already exists"; return; fi
   echo "  + machine $2 ($4)"
   # Machines start AVAILABLE; changing the status afterwards fires the @Track rules (EquipmentDown)
   if [ "$5" != "AVAILABLE" ]; then
-    curl -s -o /dev/null -X PATCH "$API/api/equipment/$eid/status" -H 'Content-Type: application/json' -d "{\"status\":\"$5\"}"
+    curl -fsS -o /dev/null -X PATCH "$API/api/equipment/$eid/status" -H 'Content-Type: application/json' -d "{\"status\":\"$5\"}"
     echo "      -> status $5"
   fi
 }
